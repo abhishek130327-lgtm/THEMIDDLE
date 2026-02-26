@@ -27,12 +27,21 @@ app.get('/health', (req, res) => {
 });
 
 // API Route: Forward all other requests to the local backend via WebSocket
-// You can make this more specific if you only want to forward certain paths, e.g., /api/*
-app.all('/api/*', async (req, res) => {
+// previously we only forwarded paths beginning with `/api/*`.  the
+// Flutter client currently calls endpoints such as `/analytics/user`, so
+// the middleware returned 404.  changing to `*` means every request (except
+// `/health`) will be proxied to the local service.  you can tighten this
+// pattern later if you want to restrict which URLs are bridged.
+app.all('*', async (req, res) => {
+    // skip our own health check
+    if (req.path === '/health') {
+        return res.json({ status: 'ok', uptime: process.uptime() });
+    }
+
     try {
         const response = await handleApiRequest({
             method: req.method,
-            path: req.path, // e.g., /api/chat
+            path: req.path, // e.g. /analytics/user or /events
             body: req.body,
             query: req.query,
             headers: req.headers
